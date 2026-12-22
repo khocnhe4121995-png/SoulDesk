@@ -1,0 +1,44 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Soul Desk · Danh sách nhân vật</title>
+<style>
+*{box-sizing:border-box}body{max-width:990px;margin:4vh auto;padding:18px;background:#0b1420;color:#edf4ff;font:15px/1.5 system-ui}header,form,nav{display:flex;gap:10px;align-items:center;flex-wrap:wrap}header{border-bottom:1px solid #324259;padding-bottom:16px}strong{letter-spacing:3px;color:#66e3cc;margin-right:auto}small,p{color:#a4bad0}form,article{padding:18px;background:#152438;border:1px solid #2c425c;border-radius:14px}input,button,label{font:inherit;padding:10px;border:1px solid #364a60;border-radius:8px;background:#0c1929;color:inherit;max-width:100%;min-width:0}input{flex:1 1 135px}button,label{cursor:pointer}button{background:#6de7c7;color:#09261f;font-weight:650}nav{margin:20px 0}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:10px}article{overflow-wrap:anywhere}article p{margin:5px 0}output{color:#ffd089}h1{font-size:26px}label:focus-within{outline:2px solid cyan}
+</style>
+<header><strong>◈ SOUL DESK</strong><small>0.1.0 · Chưa kết nối game</small></header>
+<h1>Danh sách nhân vật</h1><p>Nhập thủ công, lưu trên máy này. Không nhập thông tin đăng nhập game.</p>
+<form id="add"><input name="name" placeholder="Tên nhân vật" aria-label="Tên nhân vật" required maxlength="60"><input name="server" placeholder="Máy chủ" aria-label="Máy chủ" required maxlength="60"><input name="team" placeholder="Tổ đội" aria-label="Tổ đội" required maxlength="60"><input name="level" type="number" min="1" max="999" placeholder="Cấp" aria-label="Cấp" required><button>＋ Thêm</button></form>
+<nav><input id="query" placeholder="Tìm tên, máy chủ, đội" aria-label="Tìm kiếm"><button id="load">Nhập JSON</button><input type="file" id="file" accept=".json" hidden><button id="save">Xuất tất cả</button></nav>
+<output id="msg" role="status"></output><h3 id="count"></h3><section id="list"></section>
+<script>
+const el=id=>document.getElementById(id)
+let rows=[]
+function draw(){
+ const search=el('query').value.trim().toLowerCase()
+ const matches=rows.filter(x=>[x.name,x.team,x.server].join(' ').toLowerCase().includes(search))
+ el('count').textContent=matches.length+' / '+rows.length+' nhân vật'
+ el('list').replaceChildren(...matches.map(x=>{
+  const card=document.createElement('article'),title=document.createElement('b'),line=document.createElement('p')
+  title.textContent=x.name+' · Lv.'+x.level
+  line.textContent=x.server+' · '+x.team
+  card.append(title,line);return card
+ }))
+}
+async function refresh(){const r=await fetch('/roster');if(!r.ok)throw Error();rows=await r.json();draw()}
+async function add(items){
+ try{
+ const r=await fetch('/roster',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(items)})
+ if(!r.ok){el('msg').textContent=(await r.json()).error;return}
+ el('add').reset();el('query').value='';await refresh();el('msg').textContent='Đã thêm '+items.length+' nhân vật.'
+ }catch{el('msg').textContent='Kiểm tra máy chủ và tải lại danh sách trước khi thử lại.'}
+}
+el('add').onsubmit=e=>{e.preventDefault();const x=Object.fromEntries(new FormData(e.target));add([{...x,level:Number(x.level)}])}
+el('query').oninput=draw
+el('load').onclick=()=>el('file').click()
+el('file').onchange=async e=>{
+ try{const data=JSON.parse(await e.target.files[0].text())
+ const a=Array.isArray(data)?data:data.accounts
+ await add(a.map(x=>({name:x.name??x.n,team:x.team,level:x.level,server:x.server})))
+ }catch{el('msg').textContent='Không đọc được tệp JSON.'}finally{e.target.value=''}
+}
+el('save').onclick=()=>{const a=document.createElement('a');a.download='roster.json';a.href=URL.createObjectURL(new Blob([JSON.stringify(rows)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
+refresh().catch(()=>el('msg').textContent='Không tải được danh sách.')
+</script></html>
